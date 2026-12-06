@@ -1,0 +1,32 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Secrets: never commit
+.env
+
+# Generated lake data is committed, except the landing CSVs: they are just
+# Data/*.7z unpacked (3.0 GB) and the ingest step recreates them.
+lake/landing/
+lake/report.pdf
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoints/
+
+# The report (report.tex and its PDF) is published; talk material and LaTeX build files stay local
+report/*
+!report/report.tex
+!report/report.pdf
+*.docx
+
+# Editor and assistant settings
+.DS_Store
+.vscode/
+.claude/
+skills-lock.json

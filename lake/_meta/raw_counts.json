@@ -1,0 +1,218 @@
+{
+ "VED_171101_week.csv": {
+  "size_bytes": 67308873,
+  "rows": 489414
+ },
+ "VED_171108_week.csv": {
+  "size_bytes": 75916621,
+  "rows": 535198
+ },
+ "VED_171115_week.csv": {
+  "size_bytes": 86242908,
+  "rows": 602092
+ },
+ "VED_171122_week.csv": {
+  "size_bytes": 68144211,
+  "rows": 474329
+ },
+ "VED_171129_week.csv": {
+  "size_bytes": 75967997,
+  "rows": 531856
+ },
+ "VED_171206_week.csv": {
+  "size_bytes": 84502150,
+  "rows": 589154
+ },
+ "VED_171213_week.csv": {
+  "size_bytes": 96677690,
+  "rows": 670084
+ },
+ "VED_171220_week.csv": {
+  "size_bytes": 77286260,
+  "rows": 539468
+ },
+ "VED_171227_week.csv": {
+  "size_bytes": 45136873,
+  "rows": 311927
+ },
+ "VED_180103_week.csv": {
+  "size_bytes": 56988898,
+  "rows": 393498
+ },
+ "VED_180110_week.csv": {
+  "size_bytes": 78967236,
+  "rows": 550780
+ },
+ "VED_180117_week.csv": {
+  "size_bytes": 75881368,
+  "rows": 526771
+ },
+ "VED_180124_week.csv": {
+  "size_bytes": 65066823,
+  "rows": 456757
+ },
+ "VED_180131_week.csv": {
+  "size_bytes": 68794177,
+  "rows": 479522
+ },
+ "VED_180207_week.csv": {
+  "size_bytes": 60279484,
+  "rows": 419846
+ },
+ "VED_180214_week.csv": {
+  "size_bytes": 55627466,
+  "rows": 389642
+ },
+ "VED_180221_week.csv": {
+  "size_bytes": 40833773,
+  "rows": 285924
+ },
+ "VED_180228_week.csv": {
+  "size_bytes": 57193078,
+  "rows": 402041
+ },
+ "VED_180307_week.csv": {
+  "size_bytes": 57152472,
+  "rows": 398405
+ },
+ "VED_180314_week.csv": {
+  "size_bytes": 59817095,
+  "rows": 420510
+ },
+ "VED_180321_week.csv": {
+  "size_bytes": 57347343,
+  "rows": 402133
+ },
+ "VED_180328_week.csv": {
+  "size_bytes": 52267868,
+  "rows": 367606
+ },
+ "VED_180404_week.csv": {
+  "size_bytes": 65907189,
+  "rows": 461047
+ },
+ "VED_180411_week.csv": {
+  "size_bytes": 62131626,
+  "rows": 434636
+ },
+ "VED_180418_week.csv": {
+  "size_bytes": 69488610,
+  "rows": 486657
+ },
+ "VED_180425_week.csv": {
+  "size_bytes": 64296606,
+  "rows": 451633
+ },
+ "VED_180502_week.csv": {
+  "size_bytes": 60718614,
+  "rows": 426242
+ },
+ "VED_180509_week.csv": {
+  "size_bytes": 59951343,
+  "rows": 421647
+ },
+ "VED_180516_week.csv": {
+  "size_bytes": 66823025,
+  "rows": 465975
+ },
+ "VED_180523_week.csv": {
+  "size_bytes": 62803076,
+  "rows": 437321
+ },
+ "VED_180530_week.csv": {
+  "size_bytes": 59807804,
+  "rows": 416659
+ },
+ "VED_180606_week.csv": {
+  "size_bytes": 61846571,
+  "rows": 432177
+ },
+ "VED_180613_week.csv": {
+  "size_bytes": 55087543,
+  "rows": 384455
+ },
+ "VED_180620_week.csv": {
+  "size_bytes": 62335705,
+  "rows": 433660
+ },
+ "VED_180627_week.csv": {
+  "size_bytes": 58660993,
+  "rows": 410853
+ },
+ "VED_180704_week.csv": {
+  "size_bytes": 47182029,
+  "rows": 330147
+ },
+ "VED_180711_week.csv": {
+  "size_bytes": 56061802,
+  "rows": 393911
+ },
+ "VED_180718_week.csv": {
+  "size_bytes": 56979607,
+  "rows": 399092
+ },
+ "VED_180725_week.csv": {
+  "size_bytes": 47498384,
+  "rows": 333913
+ },
+ "VED_180801_week.csv": {
+  "size_bytes": 51116539,
+  "rows": 358812
+ },
+ "VED_180808_week.csv": {
+  "size_bytes": 51552748,
+  "rows": 359952
+ },
+ "VED_180815_week.csv": {
+  "size_bytes": 42653729,
+  "rows": 299642
+ },
+ "VED_180822_week.csv": {
+  "size_bytes": 43105346,
+  "rows": 300557
+ },
+ "VED_180829_week.csv": {
+  "size_bytes": 48642313,
+  "rows": 341372
+ },
+ "VED_180905_week.csv": {
+  "size_bytes": 46100275,
+  "rows": 323481
+ },
+ "VED_180912_week.csv": {
+  "size_bytes": 49957903,
+  "rows": 351253
+ },
+ "VED_180919_week.csv": {
+  "size_bytes": 53460656,
+  "rows": 376531
+ },
+ "VED_180926_week.csv": {
+  "size_bytes": 54129300,
+  "rows": 382985
+ },
+ "VED_181003_week.csv": {
+  "size_bytes": 49440287,
+  "rows": 348442
+ },
+ "VED_181010_week.csv": {
+  "size_bytes": 45108696,
+  "rows": 317933
+ },
+ "VED_181017_week.csv": {
+  "size_bytes": 55205044,
+  "rows": 386404
+ },
+ "VED_181024_week.csv": {
+  "size_bytes": 62659925,
+  "rows": 442505
+ },
+ "VED_181031_week.csv": {
+  "size_bytes": 52704367,
+  "rows": 371630
+ },
+ "VED_181107_week.csv": {
+  "size_bytes": 16737410,
+  "rows": 118327
+ }
+}

@@ -1,0 +1,444 @@
+% Build:  cd report && latexmk -pdf report.tex      (figures come from ../docs/figures/)
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{XCharter}
+\usepackage[scaled=0.86]{beramono}
+\usepackage[margin=2.0cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, fit, backgrounds}
+\usepackage{listings}
+\usepackage[font=small, labelfont=bf, skip=4pt]{caption}
+\usepackage[compact]{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{float}
+
+\graphicspath{{../docs/figures/}}
+\setlist{itemsep=1pt, topsep=3pt, parsep=0pt, leftmargin=1.3em}
+\setlength{\parskip}{3pt}
+\titlespacing*{\section}{0pt}{9pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\emergencystretch}{2em}  % long monospace names may not overflow a line
+% Let two tables share the top of a page instead of leaving half a page empty.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+
+\definecolor{sparkc}{HTML}{F47230}
+\definecolor{pgc}{HTML}{257DE0}
+\definecolor{muted}{HTML}{666666}
+
+\lstset{language=SQL, basicstyle=\ttfamily\footnotesize, keywordstyle=\bfseries,
+  columns=fullflexible, keepspaces=true, frame=single, rulecolor=\color{black!25},
+  xleftmargin=4pt, xrightmargin=4pt, aboveskip=4pt, belowskip=2pt,
+  morekeywords={FILTER, OVER, PARTITION}}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\degC}{\,\textdegree C}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\vspace{-1.6cm}\textbf{TripLake: a multi-paradigm data store for vehicle telematics}\\[2pt]
+  \large Project report}
+\author{Jay Shah}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-0.9cm}
+
+% =====================================================================================================
+\section{Problem and data}
+A fleet operator running gas, hybrid and electric cars wants to know what drives energy use and risky
+driving. Telematics data makes this hard because it grows quickly: each car writes a row up to ten times
+a second, every day it is driven. The 384 cars in this dataset wrote 3.0\,GB (gigabytes) in just over a year.
+A fleet of 10,000 cars at the same rate would write about 76\,GB a year, and more every year it adds cars.
+The processing therefore has to scale out across machines as the data grows, and it also has to run on
+limited compute today: this project runs on one laptop with 8\,GB of RAM (random-access memory).
+
+\subsection{Questions}
+Six analytical questions across the whole fleet:
+\begin{enumerate}[label=\textbf{Q\arabic*}, leftmargin=2.2em]
+\item How much more fuel or energy does each powertrain use in cold or hot weather?
+\item How much of each engine car's driving time is spent idling, by month?
+\item Does weekday rush hour change speed, idling and fuel use?
+\item Which vehicles are driven hardest (harsh brakes and accelerations per 100\,km)?
+\item How does the fleet's monthly distance change over the year?
+\item How does fuel use change with engine size?
+\end{enumerate}
+Three questions an app would ask about single trips and places:
+\begin{enumerate}[label=\textbf{Q\arabic*}, leftmargin=2.2em, resume]
+\item What does one trip look like: its summary, harsh events and route, in one query?
+\item Which trips passed within a given distance of a place?
+\item Where in the city do many different cars brake hard?
+\end{enumerate}
+
+\subsection{Data}
+The Vehicle Energy Dataset (VED) \cite{ved} follows 384 personal cars in Ann Arbor, Michigan, from
+November 2017 to November 2018: 264 gas cars with an internal combustion engine (ICE), 93 hybrid
+electric vehicles (HEV), 24 plug-in hybrid electric vehicles (PHEV) and 3 battery electric vehicles (EV).
+
+\begin{table}[!htb]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l l L@{}}
+\toprule
+Part & Format and size & Contents \\
+\midrule
+Dynamic & 54 weekly CSV (comma-separated values) files, 3.0\,GB & 22,436,808 sensor readings over 32,552 trips: time, GPS (Global Positioning System) position, speed, and up to 17 engine and battery signals \\
+Static & 2 spreadsheets, 384 rows & one row per car: powertrain, engine size, weight, transmission \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{-4pt}
+Two properties of the sensor log shaped the design:
+\begin{itemize}
+\item \emph{Sparse by powertrain.} Gas cars report air flow but no battery; EVs report battery voltage
+  and current but no air flow. Most columns are empty for most cars.
+\item \emph{Sample-and-hold.} A row is written whenever any sensor reports, and every other column
+  repeats its last value. Only 37\% of rows carry a new speed.
+\end{itemize}
+
+% =====================================================================================================
+\section{Architecture}
+TripLake pairs a relational warehouse, queried with SQL (Structured Query Language), with NoSQL
+(non-relational) and distributed storage, so each kind of store does the work that suits it. It uses
+three paradigms:
+\begin{itemize}
+\item \emph{Distributed processing:} Apache Spark \cite{spark} turns the 22.4 million raw readings (3.0\,GB)
+  into a Parquet \cite{parquet} lake of 264\,MB (megabytes), partitioned by week.
+\item \emph{Relational warehouse:} PostgreSQL \cite{pg} holds the resulting 32,552 trips and 55,060
+  harsh events in a star schema \cite{kimball} and answers Q1 to Q6 in SQL.
+\item \emph{Document and spatial store:} in the same database, each trip is also stored as one JSONB
+  (binary JavaScript Object Notation) document, a NoSQL document model, with its route as a PostGIS
+  \cite{postgis} line on the map. These answer Q7 to Q9.
+\end{itemize}
+Figure~\ref{fig:arch} shows how data flows through the three.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=black!35, rounded corners=2pt, fill=white, align=center, inner sep=3pt,
+              minimum height=15mm, text width=30.5mm,
+              execute at begin node={\hyphenpenalty=10000 }},
+  arrow/.style={-{Stealth[length=2mm]}, black!55, thick},
+  lbl/.style={font=\footnotesize, text=muted},
+  zone/.style={rounded corners=4pt, inner sep=6pt}]
+  \def\dx{4.55}
+  \node[box] (raw)    at (0*\dx, 0) {\textbf{Raw VED}\\54 weekly CSVs\\3.0\,GB};
+  \node[box] (bronze) at (1*\dx, 0) {\textbf{Bronze}\\Parquet by week\\264\,MB, raw values};
+  \node[box] (silver) at (2*\dx, 0) {\textbf{Silver}\\typed columns,\\per-trip steps,\\quality flags};
+  \node[box] (gold)   at (3*\dx, 0) {\textbf{Gold}\\trips, events,\\routes, weather};
+  \node[box] (staging)   at (3*\dx, -2.8) {\textbf{staging}\\lake tables\\as they are};
+  \node[box, minimum height=11mm] (dw)  at (2*\dx, -2.15) {\textbf{dw}: star schema\\(Figure~\ref{fig:star})};
+  \node[box, minimum height=11mm] (app) at (2*\dx, -3.45) {\textbf{app}: JSONB trips,\\PostGIS routes};
+  \node[box] (queries)   at (1*\dx, -2.8) {\textbf{Q1 to Q6} on dw,\\\textbf{Q7 to Q9} on app,\\charts and maps};
+  \node[box] (notebooks) at (0*\dx, -2.8) {\textbf{Notebooks}\\end-to-end\\reconciliation};
+
+  \draw[arrow] (raw) -- node[above, lbl] {ingest} (bronze);
+  \draw[arrow] (bronze) -- node[above, lbl] {clean} (silver);
+  \draw[arrow] (silver) -- node[above, lbl] {per trip} (gold);
+  \draw[arrow] (gold) -- node[right, lbl] {COPY} (staging);
+  \draw[arrow] (staging) -- node[above, lbl, sloped] {upsert} (dw);
+  \draw[arrow] (staging) -- node[below, lbl, sloped] {upsert} (app);
+  \draw[arrow] (dw) -- node[above, lbl, sloped] {SQL} (queries);
+  \draw[arrow] (app) -- node[below, lbl, sloped] {SQL} (queries);
+  \draw[arrow] (queries) -- (notebooks);
+
+  \begin{scope}[on background layer]
+    \node[zone, fill=sparkc!10, fit=(raw)(gold),
+          label={[sparkc!80!black, font=\small\bfseries]above:Distributed processing: Apache Spark and a Parquet lake (schema-on-read)}] {};
+    \node[zone, fill=pgc!10, fit=(staging)(queries)(dw)(app),
+          label={[pgc!80!black, font=\small\bfseries]below:PostgreSQL 17: star schema and JSONB documents (schema-on-write)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{TripLake architecture. Everything runs on one laptop, with PostgreSQL in Docker. Four commands
+(ingest, transform, features, warehouse) rebuild it in about 6 minutes.}
+\label{fig:arch}
+\end{figure}
+
+Bronze keeps the raw values unchanged; silver types the columns, computes per-trip steps such as
+acceleration with window functions, and applies three data-quality rules; gold has one row per trip, one
+per harsh event, a route per trip and a daily temperature. PostgreSQL copies
+gold into \code{staging} as it is, then loads it into the star schema in Figure~\ref{fig:star} and, in
+the same build, into the trip documents in \code{app}.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  tbl/.style={draw=black!35, rounded corners=2pt, align=left, inner sep=4pt,
+              execute at begin node={\hyphenpenalty=10000 }},
+  fact/.style={tbl, fill=pgc!12, draw=pgc!70, text width=60mm},
+  dim/.style={tbl, fill=white, text width=44mm},
+  fk/.style={black!45, thick}]
+  % Two stars sharing three points: the dimension row sits between the two facts.
+  \node[fact] (trip) at (0, 1.9)
+    {\textbf{fact\_trip}\hfill 32,552 trips\\
+     \textcolor{muted}{one row per trip: distance, fuel, energy, idle time, harsh events}};
+  \node[fact] (event) at (0, -1.9)
+    {\textbf{fact\_harsh\_event}\hfill 55,060 events\\
+     \textcolor{muted}{one row per harsh brake or acceleration: peak, speed, location}};
+  \node[dim, text width=38mm] (band) at (-6.05, 1.9)
+    {\textbf{dim\_temp\_band}\hfill 6\\\textcolor{muted}{temperature ranges}};
+  \node[dim] (vehicle) at (-5.75, 0)
+    {\textbf{dim\_vehicle}\hfill 384\\\textcolor{muted}{powertrain, engine, weight}};
+  \node[dim] (date) at (0, 0)
+    {\textbf{dim\_date}\hfill 395\\\textcolor{muted}{month, season, holiday}};
+  \node[dim] (hour) at (5.75, 0)
+    {\textbf{dim\_hour}\hfill 24\\\textcolor{muted}{part of day, rush hour}};
+  \foreach \d in {vehicle, date, hour} {
+    \draw[fk] (\d) -- (trip);
+    \draw[fk] (\d) -- (event);
+  }
+  \draw[fk] (band) -- (trip);
+\end{tikzpicture}
+\caption{The star schema in \code{dw}: two stars sharing the middle row, a \emph{fact constellation}.
+Fact tables (blue) hold measurements, dimensions (white) the context to group by, and each line is a
+foreign key. Vehicle, date and hour are \emph{conformed}: both facts use them.}
+\label{fig:star}
+\end{figure}
+
+% =====================================================================================================
+\section{Why each paradigm fits}
+The data comes in three shapes, and each went to the store that suits it. Four trade-offs decided
+each choice: structure vs flexibility, joins vs embedding, single machine vs distributed, and consistency
+vs availability.
+
+\subsection{Spark and Parquet for the sensor log}
+The raw log is large, sparse and only ever appended to, which puts it on the flexible, distributed side.
+Bronze keeps every signal raw and nullable, and structure is applied only when silver reads it
+(schema-on-read). A rule can therefore change without re-ingesting: two rules were rewritten after the
+first build, and each fix rebuilt only silver and gold. In pandas the log would need about 5.7\,GB
+(253 bytes per row, measured) on a laptop with 8\,GB. Spark works through it one partition at a time and
+spills to disk when it must. Its main computation is a window over each trip
+(\code{PARTITION BY veh\_id, trip\_id}), so trips run in parallel on 6 cores, and the same code would
+run on a cluster as the fleet grows. There is one batch writer and every layer can be rebuilt from the
+one before, so overwriting files without transactions is an acceptable consistency trade.
+
+Parquet, a columnar format partitioned by week, is what makes the lake fast (Figure~\ref{fig:parquet}).
+It shrank 3.0\,GB of CSVs to 264\,MB (11 times smaller). Full scans ran 21 to 39 times faster, because
+Spark reads only the columns a query needs, and queries on one week ran 133 to 161 times faster,
+because Spark skips 53 of the 54 week folders without opening them.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.74\textwidth]{csv_vs_parquet}
+\caption{The same Spark SQL on the raw CSVs and on bronze Parquet. Three runs are recorded in the
+repository (\code{docs/learning/perf.md}).}
+\label{fig:parquet}
+\end{figure}
+
+\subsection{A PostgreSQL star schema for the trip facts}
+After Spark the data has the opposite shape: 32,552 trips with the same measures, and questions known
+in advance. That is the structured side. Columns are typed and every rule is enforced on write
+(\code{NOT NULL}, \code{CHECK}, \code{FOREIGN KEY}), so a bad load fails instead of storing bad rows;
+the first loads were rejected by real data problems (Section~\ref{sec:correctness}). The dimensions are
+small (24 to 395 rows), so joins are cheap, and vehicle, date and hour serve both fact tables while being
+stored once. Facts stay additive: ratios such as L/100\,km (litres per 100 kilometres) are computed as
+\code{SUM(fuel)/SUM(distance)} for each group and never stored. At 8\,MB the trips fit one node easily,
+which keeps the warehouse simple and fully consistent: each load file runs as one ACID (atomic,
+consistent, isolated, durable) transaction, and upserts (\code{INSERT \ldots{} ON CONFLICT DO UPDATE})
+keep every surrogate key stable across re-runs.
+
+The engine's tools were measured rather than assumed. \code{COPY} bulk-loads the 32,552 trips into
+\code{staging} in 0.12\,s, against 4.74\,s for one \code{INSERT} per row. The index on
+\code{fact\_trip.vehicle\_key} makes one vehicle's lookup 57 times faster (0.020 against 1.15\,ms),
+while for Q3, which reads 58\% of the table, the planner rightly scans instead. After a bulk load, stale
+statistics made the planner expect 3 vehicles instead of 357 and read 26,494 pages instead of 700, so
+every build now ends with \code{ANALYZE}.
+
+\subsection{JSONB documents and PostGIS for single trips}
+An app that shows one trip on a map needs the opposite of the warehouse: everything about that trip in
+one read. That favours embedding over joins, so each trip is also stored as one JSONB document with its
+vehicle and harsh events embedded and its route as a PostGIS line. Q7 is then one primary-key lookup that
+returns JSON ready to draw, where the star schema needs three tables and has no route at all. The gain is
+the shape of the answer, not speed: at this size the star schema is slightly faster (0.22 against
+0.39\,ms). The cost is space, 76\,MB against 8\,MB for \code{fact\_trip}, because every document repeats
+its vehicle and carries up to 150 route points. Documents are also flexible where the star schema is
+rigid: each holds only the signals its powertrain records, while \code{fact\_trip} has columns that are
+NULL for every other powertrain.
+
+Routes are \code{geography} lines, measured in metres on the earth's surface. A GiST (generalized search
+tree) index lets Q8 skip every route whose bounding box is far from the point. That makes it hundreds of
+times faster at a spot no car passed, but only 1.2 times faster at Michigan Stadium, which 8\% of all
+routes pass.
+
+\subsection{Tools considered and not used}
+\begin{itemize}
+\item \emph{SQLite} lacks features the queries need: \code{FILTER} on window aggregates,
+  \code{PERCENTILE\_CONT}, exclusion constraints, materialized views, \code{COPY} and PostGIS.
+\item \emph{MongoDB} would suit the trip documents too. JSONB gives the same document model in the
+  database that already holds the warehouse, so one build loads both in transactions and no second
+  system has to be kept in step.
+\item \emph{Amazon Athena} (serverless SQL over files in AWS, Amazon Web Services) was planned and
+  dropped: the lake fits on one laptop.
+\end{itemize}
+
+% =====================================================================================================
+\section{Correctness and reconciliation}
+\label{sec:correctness}
+Every layer must account for every row of the layer before it. Notebook 03 recomputes each number in
+Table~\ref{tab:recon} from the files and the database, without using the pipeline's own summaries. In
+addition, 146 automated tests check each step, and most queries are compared with an answer computed
+separately in pandas from the Parquet files.
+
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{@{}l r r c@{}}
+\toprule
+Check & Expected & Actual & Result \\
+\midrule
+Readings: raw CSV to bronze (and each of the 54 weeks) & 22,436,808 & 22,436,808 & PASS \\
+Readings: bronze to silver & 22,436,808 & 22,436,808 & PASS \\
+Trips: silver to gold & 32,552 & 32,552 & PASS \\
+Trips: gold to \code{fact\_trip} & 32,552 & 32,552 & PASS \\
+Harsh events: gold to \code{fact\_harsh\_event} & 55,060 & 55,060 & PASS \\
+Harsh events: \code{fact\_harsh\_event} vs counts in \code{fact\_trip} & 55,060 & 55,060 & PASS \\
+Distance (km): gold to \code{fact\_trip} & 167,954.4 & 167,954.4 & PASS \\
+Fuel (L): gold to \code{fact\_trip} & 10,432.5 & 10,432.5 & PASS \\
+Battery energy (kWh, kilowatt-hours): gold to \code{fact\_trip} & 2,495.6 & 2,495.6 & PASS \\
+Trips whose vehicle is missing & 0 & 0 & PASS \\
+Trips: \code{fact\_trip} to trip documents & 32,552 & 32,552 & PASS \\
+Harsh events: \code{fact\_harsh\_event} to event points & 55,060 & 55,060 & PASS \\
+Harsh events: \code{fact\_harsh\_event} vs events inside documents & 55,060 & 55,060 & PASS \\
+Distance to the metre (km): \code{fact\_trip} to documents & 167,954.556 & 167,954.556 & PASS \\
+\bottomrule
+\end{tabular}
+\caption{End-to-end reconciliation, 14 of 14 checks passing. Readings that fail a quality rule stay in
+silver with the bad value set to NULL, so row counts still match.}
+\label{tab:recon}
+\end{table}
+
+\vspace{-4pt}
+The checks and the profiling behind them caught four problems:
+\begin{itemize}
+\item \emph{Fake acceleration.} Acceleration computed row by row reached 39\,m/s$^2$ at the 99.9th
+  percentile, which no car can do, because rows repeat the last speed (sample-and-hold). Measuring only
+  between real speed updates 1 to 3\,s apart cut harsh accelerations from 98,741 to 26,533.
+\item \emph{Rules that would have rejected valid data.} A 0 to 100\% engine-load rule would have
+  rejected 23,611 readings from turbocharged engines, and a ``0\% battery with voltage present'' rule
+  856,070 readings from plug-in hybrids with an empty battery.
+\item \emph{Negative time offsets.} 4 trips (2,702 readings) start their clock after the first reading;
+  the warehouse rule \code{offset\_ms >= 0} was dropped and the finding documented.
+\item \emph{Floating-point noise.} A battery at 100.000031\% and 914.0000000000003\,s of idling in a
+  914\,s trip broke exact rules, so battery charge is stored as \code{NUMERIC(5,2)}.
+\end{itemize}
+
+% =====================================================================================================
+\section{Results}
+Q1 is the main finding and is covered in most detail; the other questions follow. Per-100\,km figures
+count only trips of at least 0.5\,km.
+
+\subsection{The winter penalty (Q1)}
+Each powertrain's median consumption per 100\,km in each temperature band (30 trips or more) is
+compared with its own at 10 to 20\degC, which a window aggregate copies to every row:
+\begin{lstlisting}
+MAX(median_fuel_l_per_100km) FILTER (WHERE temp_band_key = 4)   -- the 10 to 20 C band
+    OVER (PARTITION BY powertrain)                               -- copied to every row
+\end{lstlisting}
+Below $-10$\degC, gas cars use 15\% more fuel and hybrids 31\% more; plug-in hybrids use three times
+the fuel below 0\degC, and EVs 80\% more energy at $-10$ to 0\degC\ (Figure~\ref{fig:winter}).
+\begin{itemize}
+\item Cold engines run rich until they warm up, and heating the cabin costs fuel or battery. Hybrids
+  lose more than gas cars because in the cold their engine keeps running for heat.
+\item Plug-in hybrids lose the most: below 0\degC\ they run the engine for heat instead of driving on
+  the battery. Heat costs a little too: 5\% more fuel for gas cars and 12\% for hybrids above 30\degC.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.70\textwidth]{winter_penalty}
+\caption{The winter penalty (Q1). Each panel has its own scale, because the plug-in hybrids' change
+would flatten the others. Below $-10$\degC\ the EVs have too few trips to show.}
+\label{fig:winter}
+\end{figure}
+
+\subsection{How the fleet is driven (Q2 to Q6)}
+\begin{itemize}
+\item \emph{Idling (Q2).} In the median month, gas cars idle for 21.6\% of their driving time, hybrids
+  1.7\% and plug-in hybrids 0.6\%: hybrids switch the engine off when they stop.
+\item \emph{Rush hour (Q3)} barely matters in Ann Arbor: gas cars average 34.9\,km/h in weekday rush
+  hour and 34.5 off-peak, with similar fuel use.
+\item \emph{Harsh driving (Q4).} Across the 282 cars with at least 100\,km, harsh events per 100\,km
+  range from 0.7 to 147, but the powertrain medians only from 24 to 40: cars differ far more than
+  powertrains, so the leaderboard (\code{RANK}, \code{NTILE}) ranks drivers, not models.
+\item \emph{Monthly distance (Q5).} Fleet distance fell from 18,339\,km in November 2017 to about
+  11,000\,km a month in late 2018 as fewer cars reported (332 active, then about 210). February 2018
+  dropped 29\%; November 2018 has only 10 days of data.
+\item \emph{Engine size (Q6).} Median fuel use rises steadily with engine size, from 7.5\,L/100\,km
+  (1.6\,L or less) to 13.1 (over 3.5\,L).
+\end{itemize}
+
+\subsection{Single trips and places (Q7 to Q9)}
+Q7 returns a whole trip, with its harsh events and its route as GeoJSON, as one JSON object from one
+query (Figure~\ref{fig:maps}, left). Q8 found 2,611 trips that passed within 300\,m of Michigan Stadium,
+the closest within 10\,m. Q9 snaps every harsh brake to a grid and keeps cells where at least five
+different cars braked hard, so one driver's commute is not a hotspot. The busiest cell, about 220 by
+165\,m, had 236 harsh brakes from 63 cars (Figure~\ref{fig:maps}, right).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.77\textwidth]{documents_on_a_map}
+\caption{Q7 and Q9 drawn from the \code{app} schema. No map tiles are used: the gray lines are a sample
+of 4,000 routes, which trace the roads.}
+\label{fig:maps}
+\end{figure}
+
+% =====================================================================================================
+\section{Reflection}
+\label{sec:reflection}
+\subsection{Trade-offs I would make again}
+\begin{itemize}
+\item Raw data unchanged in the lake, structure added later: the fake acceleration and two over-strict
+  rules surfaced after the first build, and each fix rebuilt silver and gold without a re-ingest.
+\item Rules enforced in the warehouse: three constraint failures became documented findings instead of
+  silent errors.
+\end{itemize}
+
+\subsection{Limitations}
+\begin{itemize}
+\item Temperature comes from the cars' own outside-air sensors (median per day). They read warm after
+  idling and over-represent daytime driving; a weather station would be better.
+\item The EV results rest on 3 cars.
+\item The documents copy warehouse data and stay in step only because each build reloads both.
+\item Spark ran in local mode, so the evidence for it is memory headroom and parallelism, not measured
+  cluster speed-ups. The lake's file overwrites are not transactional.
+\end{itemize}
+
+\subsection{Next steps}
+\begin{itemize}
+\item Load only new weeks, schedule the pipeline with Airflow, and run the tests on every commit.
+\item At 100 times the data, run the Spark code on a cluster over cloud object storage, with a
+  transactional table format (Delta Lake or Apache Iceberg) so readers never see a half-written layer.
+\end{itemize}
+
+\subsection*{Code and reproducibility}
+The repository holds the code (\code{src/triplake}, \code{sql/}), run instructions (\code{README.md})
+and notebooks 00 to 04, saved with their outputs; \code{python -m triplake.notebooks} re-runs them.
+
+\begin{thebibliography}{9}\footnotesize
+\setlength{\itemsep}{0pt}
+\bibitem{ved} G.~S. Oh, D.~J. LeBlanc and H.~Peng. Vehicle Energy Dataset (VED), a large-scale dataset
+  for vehicle energy consumption research. \emph{IEEE Transactions on Intelligent Transportation
+  Systems}, 2020. doi:10.1109/TITS.2020.3035596. Data: \url{https://github.com/gsoh/VED}.
+\bibitem{kimball} R.~Kimball and M.~Ross. \emph{The Data Warehouse Toolkit}, 3rd ed. Wiley, 2013.
+\bibitem{spark} M.~Zaharia et al. Apache Spark: a unified engine for big data processing.
+  \emph{Communications of the ACM}, 59(11):56--65, 2016.
+\bibitem{pg} The PostgreSQL Global Development Group. \emph{PostgreSQL 17 Documentation}.
+  \url{https://www.postgresql.org/docs/17/}.
+\bibitem{postgis} PostGIS Project Steering Committee. \emph{PostGIS 3.7 Manual}. \url{https://postgis.net/docs/}.
+\bibitem{parquet} Apache Parquet file format documentation. \url{https://parquet.apache.org/docs/}.
+\end{thebibliography}
+
+\end{document}

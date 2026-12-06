@@ -1,0 +1,9 @@
+{
+ "bronze_rows": 22436808,
+ "silver_rows": 22436808,
+ "flagged_rows": 3180,
+ "failures_by_rule": {
+  "engine_load_out_of_range": 3047,
+  "soc_jump": 133
+ }
+}

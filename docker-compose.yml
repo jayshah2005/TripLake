@@ -1,0 +1,34 @@
+# TripLake local warehouse: PostgreSQL 17 + PostGIS 3 (image built from docker/postgres/Dockerfile)
+#   build:   docker compose build
+#   start:   docker compose up -d
+#   connect: psql postgresql://triplake:triplake@localhost:5432/triplake
+#   stop:    docker compose down        (data survives in the named volume)
+#   wipe:    docker compose down -v     (deletes the volume = empty database)
+name: triplake            # Compose project name (fixed, independent of the folder name)
+
+services:
+  postgres:
+    build: ./docker/postgres
+    image: triplake-postgres:17
+    container_name: triplake-postgres
+    environment:
+      POSTGRES_USER: triplake
+      POSTGRES_PASSWORD: triplake        # local dev only — never reuse for anything real
+      POSTGRES_DB: triplake
+    ports:
+      - "5432:5432"
+    volumes:
+      - triplake_pgdata:/var/lib/postgresql/data
+    command: >
+      postgres
+        -c shared_buffers=512MB
+        -c work_mem=32MB
+        -c maintenance_work_mem=256MB
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triplake -d triplake"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  triplake_pgdata:

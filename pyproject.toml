@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "triplake"
+version = "0.1.0"
+description = "TripLake: a telematics lakehouse on the Vehicle Energy Dataset (Spark, Parquet, PostgreSQL, JSONB, PostGIS)"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "setup: database setup (PostGIS, schemas)",
+  "static: vehicle spreadsheets and their parsers",
+  "bronze: raw CSV to bronze Parquet, reconciliation, benchmark",
+  "silver: cleaning, per-trip window step, data-quality rules",
+  "gold: trip features, harsh events, routes, weather",
+  "warehouse: PostgreSQL star schema and its queries",
+  "documents: JSONB trip documents and PostGIS queries",
+  "db: needs the Postgres container running",
+]
+
+# Ruff: formatter + linter, enforcing the mechanical parts of the readable-py conventions
+#   ruff format .        rewrite layout (rule 14: code must look good after formatting)
+#   ruff check .         lint;  ruff check --fix .  applies the safe fixes
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W", "F",   # pycodestyle + pyflakes: real errors, unused names
+  "I",             # import order
+  "N",             # pep8-naming: no `l`/`O` names, CONSTANTS, snake_case
+  "B",             # bugbear: likely bugs (mutable defaults, etc.)
+  "UP",            # modern syntax for our Python version
+  "SIM",           # simplifiable code (rule 12: write less code)
+  "RET",           # flat returns (rule 2: early returns, no else-after-return)
+  "C90",           # cyclomatic complexity (rule 1: short, focused functions)
+  "PLR0913",       # too many arguments (rule 10)
+]
+ignore = [
+  "N812",          # `functions as F` / `types as T` is the standard PySpark idiom
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 4

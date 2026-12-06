@@ -1,0 +1,14 @@
+{
+ "silver_trips": 32552,
+ "trips": 32552,
+ "events_by_type": {
+  "accel": 26533,
+  "brake": 28527
+ },
+ "harsh_events_counted_in_trips": 55060,
+ "routes": 32549,
+ "weather_days": 375,
+ "distance_km": 167954.4,
+ "fuel_l": 10432.5,
+ "energy_kwh": 2495.6
+}

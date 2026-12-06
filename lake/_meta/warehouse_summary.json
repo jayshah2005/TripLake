@@ -1,0 +1,24 @@
+{
+ "staged": {
+  "trip": 32552,
+  "harsh_event": 55060,
+  "weather": 375,
+  "vehicle": 384,
+  "trip_route": 32549
+ },
+ "dimensions": {
+  "dim_date": 395,
+  "dim_hour": 24,
+  "dim_temp_band": 6,
+  "dim_vehicle": 384
+ },
+ "fact_trip": 32552,
+ "fact_harsh_event": 55060,
+ "harsh_events_counted_in_trips": 55060,
+ "distance_km_staged": 167954.4,
+ "distance_km_loaded": 167954.4,
+ "app": {
+  "trip_document": 32552,
+  "harsh_event_point": 55060
+ }
+}
