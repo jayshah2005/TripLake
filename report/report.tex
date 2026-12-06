@@ -418,9 +418,14 @@ of 4,000 routes, which trace the roads.}
 
 \subsection{Next steps}
 \begin{itemize}
-\item Load only new weeks, schedule the pipeline with Airflow, and run the tests on every commit.
-\item At 100 times the data, run the Spark code on a cluster over cloud object storage, with a
-  transactional table format (Delta Lake or Apache Iceberg) so readers never see a half-written layer.
+\item \emph{Schedule it with Airflow.} Load only new weeks instead of rebuilding the year, run the four
+  stages (ingest, transform, features, warehouse) as Airflow tasks in order, and stop the run when a
+  reconciliation check fails. Run the test suite on every commit.
+\item \emph{Move to AWS when the data outgrows one machine.} Keep the lake in Amazon S3, catalog it in
+  AWS Glue and query it with Athena. Athena charges by the data it scans, so the week partitioning that
+  let Spark read 1 of 54 folders would cut its cost the same way. Run the Spark jobs on Amazon EMR,
+  write Apache Iceberg tables so readers never see a half-written layer, and host PostgreSQL on Amazon
+  RDS.
 \end{itemize}
 
 \subsection*{Code and reproducibility}

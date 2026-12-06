@@ -161,7 +161,9 @@ All known data problems and how each is handled: [docs/data_quality.md](docs/dat
 - The documents copy warehouse data and stay in step only because each build reloads both.
 - Spark ran in local mode, so the evidence for it is memory headroom and parallelism, not measured cluster speed-ups.
 
-**Next:** load only new weeks on a schedule (Airflow) with the tests in CI; at 100× the data, run the same Spark code on a cluster over object storage with a transactional table format (Delta Lake or Apache Iceberg), so readers never see a half-written layer.
+**Next steps:**
+- **Schedule it with Airflow.** Load only new weeks instead of rebuilding the year, run the four stages (ingest, transform, features, warehouse) as Airflow tasks in order, and stop the run when a reconciliation check fails. Run the test suite on every commit.
+- **Move to AWS when the data outgrows one machine.** Keep the lake in Amazon S3, catalog it in AWS Glue and query it with Athena. Athena charges by the data it scans, so the week partitioning that let Spark read 1 of 54 folders would cut its cost the same way. Run the Spark jobs on Amazon EMR, write Apache Iceberg tables so readers never see a half-written layer, and host PostgreSQL on Amazon RDS.
 
 ## Quick start
 Requirements: Python 3.11, Java 17+ (for Spark) and Docker.
