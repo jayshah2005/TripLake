@@ -175,9 +175,9 @@ pip install -r requirements.txt && pip install -e .
 docker compose up -d                                   # Postgres 17 + PostGIS on localhost:5432
 psql postgresql://triplake:triplake@localhost:5432/triplake -f sql/setup/00_init.sql
 
-python -c "from triplake import ingest; from triplake.spark import get_spark; print(ingest.run(get_spark()))"   # raw → bronze
-python -c "from triplake import static; static.write()"                                                          # vehicle tables
-python -m triplake.transform                           # bronze → silver (~3 min)
+python -c "from triplake import ingest; from triplake.spark import get_spark; print(ingest.run(get_spark()))"   # sensor CSVs → bronze signals
+python -c "from triplake import static; static.write()"                                                          # vehicle spreadsheets → bronze + silver vehicles
+python -m triplake.transform                           # bronze signals → silver signals (~3 min)
 python -m triplake.features                            # silver → gold (~2 min)
 python -m triplake.warehouse --reset                   # gold → star schema + trip documents (~11 s)
 python -m triplake.notebooks                           # run every notebook and save outputs (~90 s)
@@ -209,10 +209,10 @@ The built lake (bronze, silver, gold) is committed, so to explore the results yo
 |---|---|
 | `config.py` | Every path, setting and domain constant in one place (overridable with environment variables, see `.env.example`) |
 | `spark.py` | The SparkSession factory, tuned for a laptop |
-| `ingest.py` | Raw → bronze: extract the archives, count raw rows, write Parquet partitioned by week |
-| `static.py` | Cleans the two vehicle spreadsheets into one vehicle table, with data-quality flags |
+| `ingest.py` | Sensor readings, raw → bronze: extract the archives, count raw rows, write Parquet partitioned by week |
+| `static.py` | Vehicle spreadsheets → both vehicle layers: bronze (the two spreadsheets as delivered) and silver (one cleaned table with parsed engine and transmission fields and data-quality flags) |
 | `reconcile.py` | Raw-vs-bronze row counts, per week |
-| `transform.py`, `quality.py` | Bronze → silver: per-trip window step, data-quality rules, quarantine |
+| `transform.py`, `quality.py` | Sensor readings, bronze → silver: per-trip window step, data-quality rules, quarantine; joins the silver vehicle table for each car's powertrain |
 | `features.py` | Silver → gold: trip features, harsh events, routes, daily weather |
 | `warehouse.py` | Gold → PostgreSQL: COPY into staging, load the star schema and documents, run the queries |
 | `benchmark.py` | CSV vs Parquet query timings |
