@@ -320,3 +320,7 @@ def write() -> pd.DataFrame:
 def _write_vehicles_parquet(table: pd.DataFrame, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     table.to_parquet(folder / "vehicles.parquet", index=False)
+
+
+if __name__ == "__main__":
+    print(f"{len(write())} vehicles written to bronze and silver")

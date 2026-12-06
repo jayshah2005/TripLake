@@ -6,10 +6,10 @@ An end-to-end data pipeline for vehicle telematics. TripLake takes a year of raw
 
 ## Highlights
 
-- **Spark lakehouse.** The raw CSVs become bronze, silver and gold Parquet tables. The data shrinks 11× (3.0 GB to 264 MB), and one-week queries run up to 161× faster.
+- **Spark lakehouse.** The raw CSVs become bronze, silver and gold Parquet tables. The data shrinks 11× (3.0 GB to 264 MB), and one-week queries run more than 130× faster.
 - **PostgreSQL star schema** for fleet-wide questions. Example finding: below −10 °C, gas cars use 15% more fuel and hybrids 31% more, and below freezing plug-in hybrids use three times as much.
 - **JSONB trip documents with PostGIS routes** in the same database. One lookup replays a whole trip, and a spatial index finds every trip that passed a given place.
-- **Checked end to end.** 14 reconciliation checks trace every reading, trip and kilometre from the raw files to the warehouse, and 146 tests cover each step.
+- **Checked end to end.** 14 reconciliation checks trace every reading, trip and kilometre from the raw files to the warehouse, and 147 tests cover each step.
 
 **Stack:** Python · Apache Spark (PySpark) · Parquet · PostgreSQL 17 · PostGIS · pandas · pytest · Docker
 
@@ -85,7 +85,7 @@ The raw log is large, sparse and append-only, so it goes on the flexible, distri
 
 In pandas the log would need about **5.7 GB** of memory (253 bytes per row, measured) on a laptop with 8 GB. Spark works one partition at a time and spills to disk when it must, and its main computation is a window over each trip (`PARTITION BY veh_id, trip_id`), so trips run in parallel and the same code would run on a cluster as the fleet grows.
 
-Parquet, columnar and partitioned by week, made the lake **11× smaller** (3.0 GB → 264 MB). Full scans ran **21–39× faster**, because Spark reads only the columns a query needs, and one-week queries **133–161× faster**, because Spark skips 53 of the 54 week folders without opening them.
+Parquet, columnar and partitioned by week, made the lake **11× smaller** (3.0 GB → 264 MB). Across five runs, full scans ran **12–41× faster**, because Spark reads only the columns a query needs, and one-week queries **133–205× faster**, because Spark skips 53 of the 54 week folders without opening them.
 
 ![The same Spark SQL on CSV and on Parquet](docs/figures/csv_vs_parquet.png)
 
@@ -119,7 +119,7 @@ Below −10 °C, gas cars use **15% more fuel** and hybrids **31% more**; plug-i
 ![The winter penalty by powertrain](docs/figures/winter_penalty.png)
 
 ### How the fleet is driven (Q2–Q6)
-- **Idling (Q2):** in the median month, gas cars idle for 21.6% of their driving time, hybrids 1.7% and plug-in hybrids 0.6%: hybrids switch the engine off when they stop.
+- **Idling (Q2):** in the median month, gas cars idle for 21.5% of their driving time, hybrids 1.4% and plug-in hybrids 0.6%: hybrids switch the engine off when they stop.
 - **Rush hour (Q3)** barely matters in Ann Arbor: gas cars average 34.9 km/h in weekday rush hour and 34.5 off-peak, with similar fuel use.
 - **Harsh driving (Q4):** across the 282 cars with at least 100 km, harsh events per 100 km range from 0.7 to 147, but the powertrain medians only from 24 to 40. Cars differ far more than powertrains.
 - **Monthly distance (Q5):** fleet distance fell from 18,339 km in November 2017 to about 11,000 km a month in late 2018 as fewer cars reported (332 active, then about 210).
@@ -132,7 +132,7 @@ Per-100 km figures count only trips of at least 0.5 km. Every query is in [`sql/
 
 ## Correctness
 
-Every layer must account for every row of the layer before it. [Notebook 03](notebooks/03_results_reconciliation.ipynb) recomputes each number from the files and the database, without using the pipeline's own summaries, and 146 automated tests check each step; most queries are compared with an answer computed separately in pandas from the Parquet files.
+Every layer must account for every row of the layer before it. [Notebook 03](notebooks/03_results_reconciliation.ipynb) recomputes each number from the files and the database, without using the pipeline's own summaries, and 147 automated tests check each step; most queries are compared with an answer computed separately in pandas from the Parquet files.
 
 | Check | Expected | Actual | Result |
 |---|---|---|---|
@@ -162,7 +162,7 @@ All known data problems and how each is handled: [docs/data_quality.md](docs/dat
 - Spark ran in local mode, so the evidence for it is memory headroom and parallelism, not measured cluster speed-ups.
 
 **Next steps:**
-- **Schedule it with Airflow.** Load only new weeks instead of rebuilding the year, run the four stages (ingest, transform, features, warehouse) as Airflow tasks in order, and stop the run when a reconciliation check fails. Run the test suite on every commit.
+- **Schedule it with Airflow.** Load only new weeks instead of rebuilding the year, run each stage (ingest, vehicle tables, transform, features, warehouse) as an Airflow task in order, and stop the run when a reconciliation check fails. Run the test suite on every commit.
 - **Move to AWS when the data outgrows one machine.** Keep the lake in Amazon S3, catalog it in AWS Glue and query it with Athena. Athena charges by the data it scans, so the week partitioning that let Spark read 1 of 54 folders would cut its cost the same way. Run the Spark jobs on Amazon EMR, write Apache Iceberg tables so readers never see a half-written layer, and host PostgreSQL on Amazon RDS.
 
 ## Quick start
@@ -175,8 +175,8 @@ pip install -r requirements.txt && pip install -e .
 docker compose up -d                                   # Postgres 17 + PostGIS on localhost:5432
 psql postgresql://triplake:triplake@localhost:5432/triplake -f sql/setup/00_init.sql
 
-python -c "from triplake import ingest; from triplake.spark import get_spark; print(ingest.run(get_spark()))"   # sensor CSVs → bronze signals
-python -c "from triplake import static; static.write()"                                                          # vehicle spreadsheets → bronze + silver vehicles
+python -m triplake.ingest                              # sensor CSVs → bronze signals
+python -m triplake.static                              # vehicle spreadsheets → bronze + silver vehicles
 python -m triplake.transform                           # bronze signals → silver signals (~3 min)
 python -m triplake.features                            # silver → gold (~2 min)
 python -m triplake.warehouse --reset                   # gold → star schema + trip documents (~11 s)
@@ -187,7 +187,7 @@ pytest                                                 # all tests; `pytest -m w
 ruff format . && ruff check .                          # formatting + lint
 ```
 
-The built lake (bronze, silver, gold) is committed, so to explore the results you can skip the Spark steps: start Postgres, run the setup SQL and `python -m triplake.warehouse --reset`. Every stage is idempotent, so it is always safe to re-run. Set `TRIPLAKE_MAX_WEEKS=4` for a quick run on the first 4 weeks.
+The built lake (bronze, silver, gold) is committed, so to explore the results you can skip the Spark steps: start Postgres, run the setup SQL and `python -m triplake.warehouse --reset`. Notebook 01 and the benchmark also read the raw CSVs, which aren't committed: they unpack them from `Data/` the first time (about 30 s). Every stage is idempotent, so it is always safe to re-run. Set `TRIPLAKE_MAX_WEEKS=4` for a quick run on the first 4 weeks.
 
 ## Repository layout
 | Path | What's there |

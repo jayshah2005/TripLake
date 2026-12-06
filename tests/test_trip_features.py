@@ -159,3 +159,17 @@ def test_real_week_one_row_per_trip_and_events_add_up(spark):
     assert totals.readings == week.count()
     assert totals.harsh == features.trip_events(spark, readings).count()
     assert totals.min_distance >= 0
+
+
+def test_idle_time_skips_logger_gaps(spark):
+    # Idling (speed 0, engine running) before and after a 20 s logger gap. The step that
+    # spans the gap says nothing about those 20 s, so only the 1 s after it counts.
+    start = datetime(2018, 2, 1, 7, 0)
+    rows = [
+        (3, 1, "ICE", date(2018, 1, 31), offset, start + timedelta(milliseconds=offset),
+         dt_s, is_gap, 0.0, 800.0, 2.0, None, None, None, None, None, [])
+        for offset, dt_s, is_gap in [(0, None, False), (20_000, 20.0, True), (21_000, 1.0, False)]
+    ]  # fmt: skip
+    trip = features.aggregate_trips(spark, spark.createDataFrame(rows, READINGS_SCHEMA)).first()
+    assert trip.idle_s == pytest.approx(1.0)
+    assert trip.duration_s == pytest.approx(21.0)

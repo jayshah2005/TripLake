@@ -72,11 +72,11 @@ def create_tables(conn: psycopg.Connection, files: list[Path] = DDL_FILES) -> No
     """Every DDL file is idempotent (IF NOT EXISTS / ON CONFLICT): re-running changes nothing.
 
     A file with only comments in it is skipped with a warning rather than sent to
-    Postgres as an empty statement.
+    Postgres as an empty statement (Postgres rejects an empty query).
     """
     for path in files:
         if not _has_sql(path.read_text()):
-            warnings.warn(f"skipped {path.name}: no SQL in it yet", stacklevel=2)
+            warnings.warn(f"skipped {path.name}: it has no SQL statements", stacklevel=2)
             continue
         run_file(conn, path)
 
@@ -208,7 +208,7 @@ def _execute(conn: psycopg.Connection, statement: str) -> None:
 def _read_sql(path: Path) -> str:
     text = path.read_text()
     if not _has_sql(text):
-        raise ValueError(f"{path.name} has no SQL in it yet (only comments)")
+        raise ValueError(f"{path.name} has no SQL statements (only comments)")
     return text
 
 
@@ -219,5 +219,5 @@ def _has_sql(text: str) -> bool:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Load gold into the Postgres star schema.")
-    parser.add_argument("--reset", action="store_true", help="drop staging and dw first")
+    parser.add_argument("--reset", action="store_true", help="drop staging, dw and app first")
     print(build(reset_first=parser.parse_args().reset))

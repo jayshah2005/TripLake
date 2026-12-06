@@ -136,7 +136,7 @@ def _extract_files(archive: Path, csv_names: list[str]) -> None:
 def count_raw_rows(csv_paths: list[Path]) -> dict[str, int]:
     """Data rows per CSV, header excluded: reconciliation number #1.
 
-    Counting 3.2 GB is slow, so counts are cached in _meta/raw_counts.json and
+    Counting 3.0 GB is slow, so counts are cached in _meta/raw_counts.json and
     recounted only when a file's size changes.
     """
     cache = _read_counts_cache()
@@ -220,3 +220,9 @@ def run(spark: SparkSession, max_weeks: int | None = config.MAX_WEEKS) -> Ingest
 
 def _count_rows_in_weeks(bronze: DataFrame, weeks: list[str]) -> int:
     return bronze.where(F.col("week").cast("string").isin(weeks)).count()
+
+
+if __name__ == "__main__":
+    from .spark import get_spark
+
+    print(run(get_spark()))

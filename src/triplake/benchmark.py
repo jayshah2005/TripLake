@@ -40,7 +40,7 @@ def time_best_of(run: Callable[[], object], repeats: int = 3) -> float:
     """Call run() `repeats` times and return the fastest wall-clock time, in seconds.
 
     Uses time.perf_counter(), a monotonic high-resolution clock, and reports the minimum
-    because background noise can only add time to a run. perf.md explains both choices.
+    because background noise can only add time to a run.
     """
     if repeats <= 0:
         raise ValueError("repeats must be >= 1")
@@ -67,8 +67,11 @@ class Timing:
 
 
 def register_format_views(spark: SparkSession) -> None:
-    """Same data, two formats. The CSV view gets `week` from the file name, like bronze."""
-    landing_csvs = sorted(config.LANDING.glob("VED_*_week.csv"))
+    """Same data, two formats. The CSV view gets `week` from the file name, like bronze.
+
+    extract() unpacks any landing CSVs that are missing (they aren't committed).
+    """
+    landing_csvs = ingest.extract(config.MAX_WEEKS)
     ingest.read_raw_csv(spark, landing_csvs).createOrReplaceTempView("signals_csv")
     ingest.read_bronze(spark).createOrReplaceTempView("signals_parquet")
 

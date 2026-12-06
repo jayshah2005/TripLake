@@ -46,8 +46,12 @@ def register_bronze_view(spark: SparkSession) -> None:
 
 
 def register_views(spark: SparkSession) -> None:
-    """Both views over the real data: counts from the landing CSVs, rows from bronze."""
-    landing_csvs = sorted(config.LANDING.glob("VED_*_week.csv"))
+    """Both views over the real data: counts from the landing CSVs, rows from bronze.
+
+    The landing CSVs aren't committed, so extract() first unpacks any that are missing from
+    Data/*.7z (about 30 s on a fresh clone; nothing to do once they are there).
+    """
+    landing_csvs = ingest.extract(config.MAX_WEEKS)
     register_raw_counts_view(spark, ingest.count_raw_rows(landing_csvs))
     register_bronze_view(spark)
 

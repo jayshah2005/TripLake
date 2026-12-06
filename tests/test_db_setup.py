@@ -12,7 +12,7 @@ INIT_SQL = Path(config.ROOT, "sql/setup/00_init.sql")
 
 def _run_init(pg):
     sql = INIT_SQL.read_text()
-    assert _has_sql(sql), "sql/setup/00_init.sql has no SQL in it yet (only comments)"
+    assert _has_sql(sql), "sql/setup/00_init.sql has no SQL statements (only comments)"
     with pg.cursor() as cur:
         cur.execute(sql)
 

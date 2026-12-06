@@ -79,7 +79,7 @@ def run_sql_file(spark: SparkSession, file_name: str, args: dict | None = None) 
 def _read_sql(path: Path) -> str:
     sql = path.read_text().strip().rstrip(";")
     if not _has_statement(sql):
-        raise ValueError(f"{path.name} has no SQL in it yet (only comments)")
+        raise ValueError(f"{path.name} has no SQL statements (only comments)")
     return sql
 
 

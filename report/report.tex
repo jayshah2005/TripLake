@@ -162,8 +162,8 @@ Figure~\ref{fig:arch} shows how data flows through the three.
           label={[pgc!80!black, font=\small\bfseries]below:PostgreSQL 17: star schema and JSONB documents (schema-on-write)}] {};
   \end{scope}
 \end{tikzpicture}
-\caption{TripLake architecture. Everything runs on one laptop, with PostgreSQL in Docker. Four commands
-(ingest, transform, features, warehouse) rebuild it in about 6 minutes.}
+\caption{TripLake architecture. Everything runs on one laptop, with PostgreSQL in Docker. Five commands
+(ingest, vehicle tables, transform, features, warehouse) rebuild it in about 6 minutes.}
 \label{fig:arch}
 \end{figure}
 
@@ -227,15 +227,15 @@ run on a cluster as the fleet grows. There is one batch writer and every layer c
 one before, so overwriting files without transactions is an acceptable consistency trade.
 
 Parquet, a columnar format partitioned by week, is what makes the lake fast (Figure~\ref{fig:parquet}).
-It shrank 3.0\,GB of CSVs to 264\,MB (11 times smaller). Full scans ran 21 to 39 times faster, because
-Spark reads only the columns a query needs, and queries on one week ran 133 to 161 times faster,
-because Spark skips 53 of the 54 week folders without opening them.
+It shrank 3.0\,GB of CSVs to 264\,MB (11 times smaller). Across five runs, full scans ran 12 to 41 times
+faster, because Spark reads only the columns a query needs, and queries on one week ran 133 to 205 times
+faster, because Spark skips 53 of the 54 week folders without opening them.
 
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=0.74\textwidth]{csv_vs_parquet}
-\caption{The same Spark SQL on the raw CSVs and on bronze Parquet. Three runs are recorded in the
-repository (\code{docs/learning/perf.md}).}
+\caption{The same Spark SQL on the raw CSVs and on bronze Parquet, in one run. Timings vary from run to
+run; the ranges in the text cover five runs.}
 \label{fig:parquet}
 \end{figure}
 
@@ -290,7 +290,7 @@ routes pass.
 \label{sec:correctness}
 Every layer must account for every row of the layer before it. Notebook 03 recomputes each number in
 Table~\ref{tab:recon} from the files and the database, without using the pipeline's own summaries. In
-addition, 146 automated tests check each step, and most queries are compared with an answer computed
+addition, 147 automated tests check each step, and most queries are compared with an answer computed
 separately in pandas from the Parquet files.
 
 \begin{table}[!ht]
@@ -366,8 +366,8 @@ would flatten the others. Below $-10$\degC\ the EVs have too few trips to show.}
 
 \subsection{How the fleet is driven (Q2 to Q6)}
 \begin{itemize}
-\item \emph{Idling (Q2).} In the median month, gas cars idle for 21.6\% of their driving time, hybrids
-  1.7\% and plug-in hybrids 0.6\%: hybrids switch the engine off when they stop.
+\item \emph{Idling (Q2).} In the median month, gas cars idle for 21.5\% of their driving time, hybrids
+  1.4\% and plug-in hybrids 0.6\%: hybrids switch the engine off when they stop.
 \item \emph{Rush hour (Q3)} barely matters in Ann Arbor: gas cars average 34.9\,km/h in weekday rush
   hour and 34.5 off-peak, with similar fuel use.
 \item \emph{Harsh driving (Q4).} Across the 282 cars with at least 100\,km, harsh events per 100\,km
@@ -418,9 +418,9 @@ of 4,000 routes, which trace the roads.}
 
 \subsection{Next steps}
 \begin{itemize}
-\item \emph{Schedule it with Airflow.} Load only new weeks instead of rebuilding the year, run the four
-  stages (ingest, transform, features, warehouse) as Airflow tasks in order, and stop the run when a
-  reconciliation check fails. Run the test suite on every commit.
+\item \emph{Schedule it with Airflow.} Load only new weeks instead of rebuilding the year, run each stage
+  (ingest, vehicle tables, transform, features, warehouse) as an Airflow task in order, and stop the run
+  when a reconciliation check fails. Run the test suite on every commit.
 \item \emph{Move to AWS when the data outgrows one machine.} Keep the lake in Amazon S3, catalog it in
   AWS Glue and query it with Athena. Athena charges by the data it scans, so the week partitioning that
   let Spark read 1 of 54 folders would cut its cost the same way. Run the Spark jobs on Amazon EMR,

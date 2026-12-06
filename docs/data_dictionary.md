@@ -46,7 +46,7 @@ Rows by powertrain: ICE 13.1M · HEV 5.6M · PHEV 3.2M · EV 0.5M.
 **What the coverage shows:** combustion signals (MAF, RPM, load, fuel trims) come from ICE and HEV vehicles. Battery signals come from PHEVs and EVs; HEVs report essentially none. Every powertrain reports outside temperature to some extent.
 
 ## `silver/signals`: one row per sensor reading, cleaned
-Built by `python -m triplake.transform` (Dec 5): **22,436,808 rows, the same as bronze, in every one of the 54 weeks.** Partitioned by `week`, one file per week (459 MB). Columns in order:
+Built by `python -m triplake.transform`: **22,436,808 rows, the same as bronze, in every one of the 54 weeks.** Partitioned by `week`, one file per week (459 MB). Columns in order:
 
 | Column | Type | Meaning |
 |---|---|---|
@@ -81,7 +81,7 @@ Built by `python -m triplake.features`. **32,552 trips**, one file. Integrals us
 | `readings` | bigint | silver readings in the trip |
 | `distance_km` | double | ∫ speed dt. Fleet total 167,954 km; median trip ~4 km |
 | `max_speed_kmh` | double | |
-| `idle_s` | double | time standing with the engine running (speed 0, RPM > 0) |
+| `idle_s` | double | time standing with the engine running (speed 0, RPM > 0); steps across a logger gap (> 10 s) are not counted |
 | `fuel_l` | double | ∫ MAF dt ÷ (14.7 × 745 g/L). NULL without MAF (EVs) |
 | `energy_kwh` | double | −∫ V·I dt ÷ 3.6 M; net battery energy used (regen subtracted). NULL without battery data |
 | `harsh_brakes`, `harsh_accels` | bigint | harsh **events** (≤ −3.0 / ≥ +2.5 m/s²) |

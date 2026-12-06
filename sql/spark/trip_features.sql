@@ -27,7 +27,7 @@
 --   distance_km          DOUBLE   integral of speed over time
 --   max_speed_kmh        DOUBLE
 --   idle_s               DOUBLE   time standing with the engine running
---                                 (speed_kmh = 0 AND rpm > 0); 0 if never
+--                                 (speed_kmh = 0 AND rpm > 0), logger gaps excluded; 0 if never
 --   fuel_l               DOUBLE   integral of maf_gps / (:air_fuel_ratio x :fuel_density_g_per_l)
 --   energy_kwh           DOUBLE   minus the integral of voltage x current, W·s to kWh
 --                                 (/ 3,600,000); positive = energy taken from the battery
@@ -41,6 +41,8 @@
 --   * Distance, fuel and energy use the trapezoid rule: each step from the previous
 --     reading contributes (previous value + this value) / 2 x dt_s. Steps across a logger
 --     gap (is_gap) are skipped: nothing is known about the gap. km/h x s / 3600 = km.
+--     Idle time skips them too: a reading at idle right after a 4-minute gap says nothing
+--     about those 4 minutes.
 --     A trip with no air-flow or battery data gets NULL there.
 --   * Two levels: the CTE puts each reading's step next to it (LAG over the trip), then
 --     the SELECT groups by trip.
@@ -81,7 +83,7 @@ SELECT
     COUNT(*) AS readings,
     SUM(distance_step_km) AS distance_km,
     MAX(speed_kmh) AS max_speed_kmh,
-    COALESCE(SUM(dt_s) FILTER (WHERE speed_kmh = 0 AND rpm > 0), 0D) AS idle_s,
+    COALESCE(SUM(dt_s) FILTER (WHERE speed_kmh = 0 AND rpm > 0 AND NOT is_gap), 0D) AS idle_s,
     SUM(fuel_step_l) AS fuel_l,
     -SUM(energy_step_kwh) AS energy_kwh,
     COUNT(DISTINCT harsh_event_no) FILTER (WHERE harsh_type = 'brake') AS harsh_brakes,
