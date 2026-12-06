@@ -1,22 +1,19 @@
 # TripLake
 
-**The right store for each shape of data:** a year of vehicle telematics, from 22.4 million raw sensor readings to fleet analytics and trip maps.
+An end-to-end data pipeline for vehicle telematics. TripLake takes a year of raw sensor logs from 384 cars in Ann Arbor, Michigan (22.4 million readings from the [Vehicle Energy Dataset](https://github.com/gsoh/VED)) and turns them into answers a fleet operator can use: how much winter costs each kind of car, who drives hardest, and where in the city cars brake hard.
 
-TripLake processes the [Vehicle Energy Dataset](https://github.com/gsoh/VED) (384 cars in Ann Arbor, Michigan, November 2017 to November 2018) with three storage paradigms, each used where it fits:
+![A replayed trip on a map, and where the fleet brakes hard](docs/figures/documents_on_a_map.png)
 
-- **Spark + Parquet** turn the large, sparse sensor log into a medallion lake (bronze → silver → gold).
-- **A PostgreSQL star schema** answers fleet-wide analytical questions in SQL.
-- **JSONB documents + PostGIS routes**, in the same database, answer single-trip and map questions.
+## Highlights
 
-Every layer is reconciled against the one before it: 14 of 14 checks pass, from the raw CSVs to the warehouse and the trip documents.
+- **Spark lakehouse.** The raw CSVs become bronze, silver and gold Parquet tables. The data shrinks 11× (3.0 GB to 264 MB), and one-week queries run up to 161× faster.
+- **PostgreSQL star schema** for fleet-wide questions. Example finding: below −10 °C, gas cars use 15% more fuel and hybrids 31% more, and below freezing plug-in hybrids use three times as much.
+- **JSONB trip documents with PostGIS routes** in the same database. One lookup replays a whole trip, and a spatial index finds every trip that passed a given place.
+- **Checked end to end.** 14 reconciliation checks trace every reading, trip and kilometre from the raw files to the warehouse, and 146 tests cover each step.
 
-![One trip document on a map, and where the fleet brakes hard](docs/figures/documents_on_a_map.png)
+**Stack:** Python · Apache Spark (PySpark) · Parquet · PostgreSQL 17 · PostGIS · pandas · pytest · Docker
 
-**Stack:** Python 3.11 · Apache Spark 4 (PySpark) · Parquet · PostgreSQL 17 · PostGIS · psycopg 3 · pandas · matplotlib · pytest · Docker
-
-*The full write-up: [report/report.pdf](report/report.pdf) (7 pages) · The project in 9 slides: [docs/TripLake_showcase.pdf](docs/TripLake_showcase.pdf)*
-
----
+**Read more:** [the report](report/report.pdf) (7 pages) · [the slides](docs/TripLake_showcase.pdf) · [quick start](#quick-start)
 
 ## The problem
 
